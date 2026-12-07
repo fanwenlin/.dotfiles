@@ -3,8 +3,8 @@
 # ~/.dotfiles-backup/<timestamp>/ before being replaced by links.
 #
 # On a new machine (clones the repo to ~/.dotfiles, then runs from there):
-#   curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/main/install.sh | bash -s -- shell
-#   curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/main/install.sh | bash -s -- full
+#   curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- shell
+#   curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- full
 #
 # From a checkout:
 #   ./install.sh [shell|full] [options]
@@ -28,7 +28,7 @@
 set -euo pipefail
 
 DOTFILES_REPO=${DOTFILES_REPO:-https://github.com/fanwenlin/.dotfiles.git}
-DOTFILES_REF=${DOTFILES_REF:-main}
+DOTFILES_REF=${DOTFILES_REF:-master}
 NODE_VERSION=${NODE_VERSION:-22}
 NVIM_CONFIG_REPO=${NVIM_CONFIG_REPO:-https://github.com/fanwenlin/nvchad-starter.git}
 

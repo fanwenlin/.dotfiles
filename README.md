@@ -6,10 +6,10 @@ zsh + [antidote](https://github.com/mattmc3/antidote) + [starship](https://stars
 
 ```sh
 # shell only: zsh, plugins, prompt, history, fzf (works without root if zsh/git/curl exist)
-curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/main/install.sh | bash -s -- shell
+curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- shell
 
 # everything: shell + Brewfile (macOS) / apt (Linux), nvm + node, neovim + config, go, git and app configs
-curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/main/install.sh | bash -s -- full
+curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- full
 ```
 
 A fresh Debian/Ubuntu image may need `apt-get install -y curl` first. The script clones this repo to `~/.dotfiles` and runs from there. Re-running it updates tools and is otherwise a no-op. Files it replaces are moved to `~/.dotfiles-backup/<timestamp>/`.
