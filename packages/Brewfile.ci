@@ -1,0 +1,5 @@
+# Small Brewfile used by CI to exercise `install.sh full` on macOS quickly.
+# The real list is packages/Brewfile (CI only checks that it parses).
+brew "tree"
+brew "jq"
+brew "neovim"

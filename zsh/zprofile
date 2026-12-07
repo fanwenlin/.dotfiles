@@ -1,0 +1,27 @@
+# ~/.zprofile: login shells. Runs after macOS's /etc/zprofile (path_helper),
+# so PATH entries set here keep their order. Managed in ~/.dotfiles.
+
+# Homebrew: the static equivalent of `brew shellenv`, without the subprocess.
+for _prefix in /opt/homebrew /home/linuxbrew/.linuxbrew /usr/local; do
+  if [ -x "$_prefix/bin/brew" ]; then
+    export HOMEBREW_PREFIX="$_prefix"
+    export HOMEBREW_CELLAR="$_prefix/Cellar"
+    if [ "$_prefix" = /usr/local ]; then
+      export HOMEBREW_REPOSITORY="$_prefix/Homebrew"
+    else
+      export HOMEBREW_REPOSITORY="$_prefix"
+    fi
+    export PATH="$_prefix/bin:$_prefix/sbin:$PATH"
+    export MANPATH="$_prefix/share/man${MANPATH+:$MANPATH}:"
+    export INFOPATH="$_prefix/share/info:${INFOPATH:-}"
+    break
+  fi
+done
+unset _prefix
+
+# JetBrains Toolbox scripts and other /usr/local tools.
+export PATH="$PATH:/usr/local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+[ -d /Applications/Obsidian.app/Contents/MacOS ] && export PATH="$PATH:/Applications/Obsidian.app/Contents/MacOS"
+
+[ -f "$HOME/.zprofile.local" ] && . "$HOME/.zprofile.local"

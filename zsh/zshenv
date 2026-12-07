@@ -1,0 +1,14 @@
+# ~/.zshenv: read by every zsh, scripts included. Keep it tiny and silent.
+# Managed in ~/.dotfiles (zsh/zshenv).
+
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# .NET SDK (C# tooling, e.g. Zed/Roslyn).
+if [ -d "$HOME/.dotnet" ]; then
+  export DOTNET_ROOT="$HOME/.dotnet"
+  export DOTNET_ROOT_ARM64="$DOTNET_ROOT"
+  case ":$PATH:" in
+    *":$DOTNET_ROOT:"*) ;;
+    *) export PATH="$DOTNET_ROOT:$PATH" ;;
+  esac
+fi

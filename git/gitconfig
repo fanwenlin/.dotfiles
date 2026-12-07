@@ -1,0 +1,16 @@
+# ~/.gitconfig, managed in ~/.dotfiles (git/gitconfig).
+# Machine-specific settings (credential helpers, URL rewrites, work identity)
+# go in ~/.gitconfig.local, included at the end so it wins.
+
+[user]
+	name = fanwenlin
+	email = fireman.fwl@gmail.com
+[init]
+	defaultBranch = main
+[pull]
+	rebase = true
+[push]
+	autoSetupRemote = true
+
+[include]
+	path = ~/.gitconfig.local

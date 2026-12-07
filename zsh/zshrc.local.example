@@ -1,0 +1,10 @@
+# ~/.zshrc.local: machine-specific and private settings, sourced last by
+# ~/.zshrc. Not tracked in git. install.sh copies this example only if the
+# file does not exist yet.
+
+# alias myserver='ssh user@host'
+
+# API keys: keep them in the OS keychain, inject them per command.
+#   security add-generic-password -a "$USER" -s my-token -w   # stores, prompts for the value
+# _kc() { security find-generic-password -a "$USER" -s "$1" -w; }
+# mytool() { MY_TOKEN="$(_kc my-token)" command mytool "$@"; }
