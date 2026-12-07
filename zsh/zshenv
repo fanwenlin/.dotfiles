@@ -1,6 +1,11 @@
 # ~/.zshenv: read by every zsh, scripts included. Keep it tiny and silent.
 # Managed in ~/.dotfiles (zsh/zshenv).
 
+# Debian/Ubuntu's /etc/zsh/zshrc runs its own compinit before ~/.zshrc. Skip
+# it: ~/.zshrc runs compinit once, and the global one is slow and prompts
+# ("insecure directories") when an fpath directory is group/world-writable.
+skip_global_compinit=1
+
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # .NET SDK (C# tooling, e.g. Zed/Roslyn).

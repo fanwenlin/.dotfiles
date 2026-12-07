@@ -2,3 +2,4 @@
 config/karabiner/automatic_backups/
 config/karabiner/assets/
 .DS_Store
+tests/.logs/

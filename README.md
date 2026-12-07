@@ -53,6 +53,19 @@ docker build -t dotfiles . && docker run --rm -it dotfiles          # MODE=shell
 docker build --build-arg MODE=full -t dotfiles . && docker run --rm -it dotfiles
 ```
 
+## Testing on a docker host
+
+Each scenario runs install + verify in its own container from the working tree (uncommitted changes included); containers stay up for inspection.
+
+```sh
+tests/remote.sh laptop                 # rsync to a docker host over ssh, run all scenarios (~1 min)
+tests/remote.sh laptop sudo-shell      # one scenario; `list` shows them, `clean` removes containers
+tests/docker.sh                        # same, on a local docker
+ssh laptop docker exec -it -u dev dotfiles-sudo-shell zsh -l   # look inside (root for fresh-*/debian-*)
+```
+
+Logs: `tests/.logs/<scenario>.log` on the docker host. Iterate here, then push for CI.
+
 ## CI
 
 `.github/workflows/ci.yml` runs shellcheck, then installs in each environment and runs `tests/verify.sh`: links in place, zsh starts with nothing on stderr, prompt / atuin / fzf / plugins / completion loaded, average startup under 1 s, and for `full` git, node, nvim, go. It also re-runs the installer to check it changes nothing, and runs weekly to catch upstream breakage.
