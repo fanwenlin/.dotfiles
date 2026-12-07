@@ -24,8 +24,11 @@ jobs:
       - name: zsh syntax
         run: for f in zsh/zshrc zsh/zshenv zsh/zprofile; do zsh -n "$f"; done
 
+  # Intel runner: hosted arm64 macOS runners were repeatedly unavailable
+  # ("not acquired ... capacity constraints"). arm64 is covered by running
+  # tests/verify.sh on the real Mac. Switch back to macos-latest when it is.
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     strategy:
       fail-fast: false
