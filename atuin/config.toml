@@ -1,0 +1,22 @@
+# atuin: shell history in SQLite, searched with Ctrl-R.
+# Full reference: https://docs.atuin.sh/configuration/config/
+# Sync across machines is opt-in: `atuin register` / `atuin login`.
+
+style = "compact"
+inline_height = 20
+search_mode = "fuzzy"
+# Ctrl-R starts global; press Ctrl-R again to cycle session/directory/host.
+filter_mode = "global"
+# Inside a git repo, filter to that repo's history first.
+workspaces = true
+# Enter puts the command on the prompt to edit; Tab does the same.
+enter_accept = false
+show_preview = true
+update_check = false
+
+# Commands matching these regexes are never saved. secrets_filter (on by
+# default) already drops common token formats (AWS, GitHub, Slack, ...).
+history_filter = [
+  "sk-[A-Za-z0-9_-]{20,}",
+  "(API_KEY|AUTH_TOKEN|SECRET|PASSWORD)=[^$ ]",
+]

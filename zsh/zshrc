@@ -1,0 +1,154 @@
+# ~/.zshrc: interactive shells. Managed in ~/.dotfiles (zsh/zshrc).
+# Machine-specific or private settings (hosts, IPs, work tools) go in
+# ~/.zshrc.local, which is sourced at the end and never committed.
+# Profile startup: `zsh -i -c exit` timing, or ZPROF=1 zsh -i -c exit.
+
+[[ -n $ZPROF ]] && zmodload zsh/zprof
+
+# ---- helpers ---------------------------------------------------------------
+typeset -U path fpath            # no duplicate entries; prepending moves to front
+
+# Prepend a directory to PATH if it exists.
+_dot_path() { [[ -d $1 ]] && path=("$1" $path); return 0 }
+
+# Source a tool's generated init script from a cache, regenerated when the
+# binary changes. Saves one subprocess per tool per shell.
+# Reset all caches: rm -rf ~/.cache/zsh/init-*
+_dot_cached_init() {
+  local name=$1; shift
+  local bin=${commands[$1]}
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init-$name.zsh
+  [[ -n $bin ]] || return 0
+  if [[ ! -s $cache || $bin -nt $cache ]]; then
+    mkdir -p ${cache:h}
+    "$@" >| $cache 2>/dev/null || { rm -f $cache; return 0 }
+  fi
+  source $cache
+}
+
+# Non-login shells (e.g. `zsh` inside an IDE) may not have run .zprofile.
+if [[ -z $HOMEBREW_PREFIX ]]; then
+  for _p in /opt/homebrew /home/linuxbrew/.linuxbrew; do
+    [[ -x $_p/bin/brew ]] && { export HOMEBREW_PREFIX=$_p; path=($_p/bin $_p/sbin $path); break }
+  done
+  unset _p
+fi
+
+# ---- PATH (later lines take precedence) ------------------------------------
+export GOPATH=$HOME/go
+_dot_path $GOPATH/bin
+if [[ -d $HOME/.gvm/sdk/current ]]; then        # gvm (macOS)
+  GOROOT=$HOME/.gvm/sdk/current
+  _dot_path $GOROOT/bin
+elif [[ -d $HOME/.local/go ]]; then             # tarball install (Linux, install.sh full)
+  export GOROOT=$HOME/.local/go
+  _dot_path $GOROOT/bin
+fi
+
+if [[ -n $HOMEBREW_PREFIX ]]; then
+  _jdk=$HOMEBREW_PREFIX/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+  [[ -d $_jdk ]] && export JAVA_HOME=$_jdk
+  unset _jdk
+  _dot_path $HOMEBREW_PREFIX/opt/mysql-client/bin
+  _dot_path $HOMEBREW_PREFIX/opt/libxml2/bin
+fi
+
+if [[ $OSTYPE == darwin* ]]; then
+  export PNPM_HOME=$HOME/Library/pnpm
+else
+  export PNPM_HOME=${XDG_DATA_HOME:-$HOME/.local/share}/pnpm
+fi
+_dot_path $PNPM_HOME
+
+# nvm: sourcing nvm.sh costs ~300ms. Put the default node on PATH directly
+# and load nvm itself the first time `nvm` is run.
+export NVM_DIR=$HOME/.nvm
+if [[ -s $NVM_DIR/nvm.sh ]]; then
+  _node=( $NVM_DIR/versions/node/v${$(<$NVM_DIR/alias/default 2>/dev/null)#v}*/bin(N/On) )
+  (( $#_node )) && _dot_path $_node[1]
+  unset _node
+  nvm() {
+    unfunction nvm
+    source $NVM_DIR/nvm.sh
+    [[ -s $NVM_DIR/bash_completion ]] && source $NVM_DIR/bash_completion
+    nvm "$@"
+  }
+fi
+
+_dot_path $HOME/.unity/bin
+_dot_path $HOME/.antigravity/antigravity/bin
+_dot_path $HOME/.fzf/bin
+_dot_path $HOME/.local/nvim/bin                 # Linux, install.sh full
+_dot_path $HOME/.local/bin
+_dot_path $HOME/.local/share/liu-ssh/bin
+
+# ---- plugins (antidote) ----------------------------------------------------
+[[ -n $HOMEBREW_PREFIX ]] && fpath=($HOMEBREW_PREFIX/share/zsh/site-functions(N) $fpath)
+export ZSH_CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+[[ -d $ZSH_CACHE_DIR/completions ]] || mkdir -p $ZSH_CACHE_DIR/completions
+ZSH_DISABLE_COMPFIX=true                        # single-user machine: skip compaudit
+
+# Compile the plugin list into a static file only when the list changed;
+# antidote itself is loaded only then.
+_zplugins=${ZDOTDIR:-$HOME}/.zsh_plugins
+if [[ ! $_zplugins.zsh -nt $_zplugins.txt && -f $_zplugins.txt ]]; then
+  for _antidote in ${ANTIDOTE_DIR:-$HOME/.antidote}/antidote.zsh \
+                   $HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh; do
+    [[ -f $_antidote ]] || continue
+    source $_antidote
+    antidote bundle <$_zplugins.txt >|$_zplugins.zsh
+    break
+  done
+  unset _antidote
+fi
+[[ -f $_zplugins.zsh ]] && source $_zplugins.zsh
+unset _zplugins
+
+# ---- tools -----------------------------------------------------------------
+# Completion scripts that call compdef must come after the plugins above.
+[[ -f $HOME/.gvm/completion.zsh ]] && source $HOME/.gvm/completion.zsh
+
+[[ -f $HOME/.fzf.zsh ]] && source $HOME/.fzf.zsh
+# atuin after fzf, so atuin owns Ctrl-R. Up arrow keeps plain zsh history.
+_dot_cached_init atuin atuin init zsh --disable-up-arrow
+_dot_cached_init starship starship init zsh --print-full-init
+
+for _f in $HOMEBREW_PREFIX/etc/profile.d/autojump.sh(N) /usr/share/autojump/autojump.zsh(N); do
+  source $_f; break
+done
+unset _f
+
+# thefuck: `thefuck --alias` starts Python (~90ms); generate it on first use.
+if (( $+commands[thefuck] )); then
+  fuck() { unfunction fuck; eval "$(thefuck --alias)"; fuck "$@" }
+  alias fk='fuck'
+fi
+
+# autoenv only inside Claude Code sessions.
+if [[ -n $CLAUDE_CODE && -f $HOMEBREW_PREFIX/opt/autoenv/activate.sh ]]; then
+  source $HOMEBREW_PREFIX/opt/autoenv/activate.sh
+fi
+
+# ---- aliases ---------------------------------------------------------------
+(( $+commands[nvim] )) && alias vi=nvim
+alias ga='git add .'
+alias gc='git commit'
+alias codevil='codex -s danger-full-access --dangerously-bypass-approvals-and-sandbox'
+alias eclaude='claude --dangerously-skip-permissions'
+alias e++='g++ -std=c++20 -Wall -Wextra -Werror'
+alias w++='g++ -std=c++20 -Wall -Wextra'
+
+setopt HIST_IGNORE_SPACE                       # " cmd" stays out of history
+
+# ---- terminal integrations (after the prompt is set) ----------------------
+[[ -f $HOME/.iterm2_shell_integration.zsh ]] && source $HOME/.iterm2_shell_integration.zsh
+if [[ -n $OTTY_SHELL_INTEGRATION && -r $OTTY_SHELL_INTEGRATION/otty-integration.zsh ]]; then
+  source $OTTY_SHELL_INTEGRATION/otty-integration.zsh
+fi
+
+# ---- machine-local ---------------------------------------------------------
+[[ -f $HOME/.zshrc.local ]] && source $HOME/.zshrc.local
+
+unfunction _dot_path _dot_cached_init
+[[ -n $ZPROF ]] && zprof | head -20
+return 0

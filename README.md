@@ -1,58 +1,71 @@
-Dev Container and Unified Setup
+# .dotfiles
 
-Overview
-- Provides a ready-to-use dev container based on `mcr.microsoft.com/devcontainers/base:ubuntu`.
-- Consolidates host setup into one idempotent script (`scripts/bootstrap.sh`).
-- Adds a helper to manage the container lifecycle (`scripts/devcontainer.sh`).
+zsh + [antidote](https://github.com/mattmc3/antidote) + [starship](https://starship.rs) + [atuin](https://atuin.sh), plus packages and app configs. macOS and Linux. Tested in CI on macOS, Ubuntu, Debian, a bare container and a no-sudo user.
 
-Repo contents
-- `Dockerfile`: Installs zsh, Oh My Zsh (unattended), zsh plugins, fzf, autojump, thefuck, Node.js 22, Go 1.23.
-- `docker-compose.yml`: Defines service `dev`; mounts repo at `/workspaces/.dotfiles`; starts `zsh`.
-- `scripts/bootstrap.sh`: One-shot Ubuntu setup (zsh + tooling), safe to re-run.
-- `scripts/devcontainer.sh`: Helper CLI to build/run/exec the dev container with configurable parameters.
-- Legacy: `install.sh`, `initzsh.sh` (replaced by `bootstrap.sh`).
+## New machine
 
-Why consolidate
-- Previous flow required alternating scripts and manual confirmations.
-- New flow defines strict order, removes prompts, and captures dependencies.
+```sh
+# shell only: zsh, plugins, prompt, history, fzf (works without root if zsh/git/curl exist)
+curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- shell
 
-Setup order (dependencies)
-- System packages → default shell zsh → Oh My Zsh + plugins → fzf → helpers (thefuck, autojump) → Node 22 → Go 1.23 → shell env + dotfiles.
+# everything: shell + Brewfile (macOS) / apt (Linux), nvm + node, neovim + config, go, git and app configs
+curl -fsSL https://raw.githubusercontent.com/fanwenlin/.dotfiles/master/install.sh | bash -s -- full
+```
 
-Quick start (docker compose)
-- Start: `docker compose up --build -d`
-- Attach: `docker exec -it dotfiles-dev zsh`
-- Stop: `docker compose down`
+A fresh Debian/Ubuntu image may need `apt-get install -y curl` first. The script clones this repo to `~/.dotfiles` and runs from there. Re-running it updates tools and is otherwise a no-op. Files it replaces are moved to `~/.dotfiles-backup/<timestamp>/`.
 
-Helper script (recommended)
-- Make executable: `chmod +x scripts/devcontainer.sh`
-- Start: `scripts/devcontainer.sh up`
-- Rebuild: `scripts/devcontainer.sh rebuild --no-cache`
-- Stop: `scripts/devcontainer.sh down`
-- Exec: `scripts/devcontainer.sh exec` (opens zsh) or `scripts/devcontainer.sh exec node -v`
+Options: `--links-only` (link configs, install nothing), `--no-chsh` (keep the login shell), `--brewfile FILE`. See `./install.sh --help`.
 
-Configurable parameters
-- Build args (Dockerfile/compose):
-- `BASE_IMAGE` (default `mcr.microsoft.com/devcontainers/base:ubuntu`)
-  - `NODE_MAJOR` (default `22`)
-  - `GO_VERSION` (default `1.23.2`)
-- Compose vars:
-  - `IMAGE_NAME` (default `dotfiles-dev`)
-  - `CONTAINER_NAME` (default `dotfiles-dev`)
-  - `TZ` (default `UTC`)
-  - SSH mount: `${HOME}/.ssh:/home/vscode/.ssh:ro` (read-only)
-- In `scripts/devcontainer.sh` the above can be set via flags, e.g.:
-  - `scripts/devcontainer.sh up --node 20 --go 1.22.5 --base ubuntu:24.04 --project dotfiles2 --container-name dotfiles-dev-2`
+## What goes where
 
-Multiple instances
-- Option A: Keep `container_name` and pass a unique `--container-name` and `--project` to the helper.
-- Option B: Remove `container_name` in compose file, then use different `-p/--project` to run multiple stacks.
+| In the repo | Linked to | Mode |
+|---|---|---|
+| `zsh/zshrc`, `zshenv`, `zprofile` | `~/.zshrc`, `~/.zshenv`, `~/.zprofile` | shell |
+| `zsh/zsh_plugins.txt` | `~/.zsh_plugins.txt` (antidote) | shell |
+| `starship/starship.toml` | `~/.config/starship.toml` | shell |
+| `atuin/config.toml` | `~/.config/atuin/config.toml` | shell |
+| `git/gitconfig`, `git/ignore` | `~/.gitconfig`, `~/.config/git/ignore` | full |
+| `config/alacritty`, `config/yazi`, `config/karabiner` (macOS) | `~/.config/...` | full |
+| `packages/Brewfile`, `packages/apt.txt` | installed | full |
 
-Host setup (optional)
-- For Ubuntu hosts, run: `chmod +x scripts/bootstrap.sh && ./scripts/bootstrap.sh`
-- This installs zsh, Oh My Zsh, plugins, Node 22, Go 1.23 and updates `.zshrc` idempotently.
+Edits to linked files are edits to the repo: commit them from `~/.dotfiles`.
 
-Notes
-- thefuck alias in `.zshrc` is guarded; shell won’t break if its Python deps change.
-- Inside container, login shell is zsh; non-interactive exec may show `SHELL=/bin/bash`, which is expected.
-- Node/Go versions can be overridden at build time; `scripts/devcontainer.sh` forwards build args.
+**Machine-local, never committed:** `~/.zshrc.local` (hosts, aliases with IPs, work tools; seeded from `zsh/zshrc.local.example`), `~/.zprofile.local`, `~/.gitconfig.local` (credential helpers, URL rewrites). This repo is public: no secrets, no private hostnames. API keys belong in the OS keychain (see the example file).
+
+## Shell notes
+
+- Startup is ~0.1 s. Profile with `ZPROF=1 zsh -i -c exit`.
+- Plugins: edit `zsh/zsh_plugins.txt`; the next shell recompiles it. Update them with `antidote update`.
+- Tool init scripts (starship, atuin) are cached in `~/.cache/zsh/`; they refresh when the binary changes.
+- `nvm` and `thefuck` load on first use; the default node is on `PATH` from the start.
+- Ctrl-R is atuin (Ctrl-R again cycles global/host/session/directory). Up arrow is plain zsh history. Cross-machine history sync is opt-in: `atuin register` or `atuin login`.
+
+## Keeping the package list current
+
+```sh
+brew bundle dump --file=- --tap --formula --cask | grep -E '^(tap|brew|cask) ' > packages/Brewfile
+```
+
+## Try it in a container
+
+```sh
+docker build -t dotfiles . && docker run --rm -it dotfiles          # MODE=shell
+docker build --build-arg MODE=full -t dotfiles . && docker run --rm -it dotfiles
+```
+
+## Testing on a docker host
+
+Each scenario runs install + verify in its own container from the working tree (uncommitted changes included); containers stay up for inspection.
+
+```sh
+tests/remote.sh laptop                 # rsync to a docker host over ssh, run all scenarios (~1 min)
+tests/remote.sh laptop sudo-shell      # one scenario; `list` shows them, `clean` removes containers
+tests/docker.sh                        # same, on a local docker
+ssh laptop docker exec -it -u dev dotfiles-sudo-shell zsh -l   # look inside (root for fresh-*/debian-*)
+```
+
+Logs: `tests/.logs/<scenario>.log` on the docker host. Iterate here, then push for CI.
+
+## CI
+
+`.github/workflows/ci.yml` runs shellcheck, then installs in each environment and runs `tests/verify.sh`: links in place, zsh starts with nothing on stderr, prompt / atuin / fzf / plugins / completion loaded, average startup under 1 s, and for `full` git, node, nvim, go. It also re-runs the installer to check it changes nothing, and runs weekly to catch upstream breakage.

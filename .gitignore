@@ -1,0 +1,5 @@
+# Karabiner writes these next to its (linked) config.
+config/karabiner/automatic_backups/
+config/karabiner/assets/
+.DS_Store
+tests/.logs/

@@ -1,0 +1,118 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catch upstream breakage (plugins, releases)
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh shellcheck
+      - name: shellcheck
+        run: shellcheck install.sh tests/*.sh
+      - name: zsh syntax
+        run: for f in zsh/zshrc zsh/zshenv zsh/zprofile; do zsh -n "$f"; done
+
+  # Intel runner: hosted arm64 macOS runners were repeatedly unavailable
+  # ("not acquired ... capacity constraints"). arm64 is covered by running
+  # tests/verify.sh on the real Mac. Switch back to macos-latest when it is.
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [shell, full]
+    steps:
+      - uses: actions/checkout@v4
+      - name: install (${{ matrix.mode }})
+        run: ./install.sh ${{ matrix.mode }} --no-chsh --brewfile "$PWD/packages/Brewfile.ci"
+      - name: verify
+        run: tests/verify.sh ${{ matrix.mode }}
+      - name: re-run is a no-op
+        run: |
+          ./install.sh ${{ matrix.mode }} --no-chsh --brewfile "$PWD/packages/Brewfile.ci" | tee rerun.log
+          ! grep -q "backed up" rerun.log
+          tests/verify.sh ${{ matrix.mode }}
+      - name: full Brewfile parses
+        if: matrix.mode == 'full'
+        run: brew bundle list --all --file=packages/Brewfile >/dev/null
+
+  # GitHub's Ubuntu image: a "half-configured" machine with sudo and lots of
+  # tools already present, but no zsh.
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: existing dotfiles get backed up
+        run: |
+          echo 'echo legacy zshrc' > ~/.zshrc
+          mkdir -p ~/.config && echo 'format = "$all"' > ~/.config/starship.toml
+      - run: ./install.sh shell --no-chsh
+      - run: tests/verify.sh shell
+      - name: backups exist
+        run: |
+          ls ~/.dotfiles-backup/*/.zshrc ~/.dotfiles-backup/*/.config/starship.toml
+          grep -q 'legacy zshrc' ~/.dotfiles-backup/*/.zshrc
+
+  # Bare containers: brand-new machines.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One-line bootstrap as root on a fresh Ubuntu: the script is run
+          # from outside a checkout, so it installs git/zsh and clones the repo.
+          - name: fresh-shell
+            image: ubuntu:24.04
+            mode: shell
+          - name: fresh-full
+            image: ubuntu:24.04
+            mode: full
+          - name: debian-shell
+            image: debian:12
+            mode: shell
+          # A shared server: zsh and git exist, the user has no root/sudo.
+          - name: noroot-shell
+            image: ubuntu:24.04
+            mode: shell
+            noroot: true
+    name: container (${{ matrix.name }})
+    container: ${{ matrix.image }}
+    env:
+      DOTFILES_REPO: https://github.com/${{ github.repository }}.git
+      DOTFILES_REF: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: bootstrap prerequisites
+        run: apt-get update -qq && apt-get install -y -qq curl ca-certificates
+      - name: install from outside a checkout (as root)
+        if: ${{ !matrix.noroot }}
+        run: |
+          cp install.sh /tmp/install.sh
+          bash /tmp/install.sh ${{ matrix.mode }} --no-chsh
+      - name: verify (as root)
+        if: ${{ !matrix.noroot }}
+        run: ~/.dotfiles/tests/verify.sh ${{ matrix.mode }}
+      - name: install and verify as a user without sudo
+        if: ${{ matrix.noroot }}
+        run: |
+          apt-get install -y -qq zsh git
+          useradd -m -s /bin/bash dev
+          cp install.sh /tmp/install.sh
+          su dev -c "cd ~ && DOTFILES_REPO=$DOTFILES_REPO DOTFILES_REF=$DOTFILES_REF bash /tmp/install.sh shell --no-chsh"
+          su dev -c "cd ~ && ~/.dotfiles/tests/verify.sh shell"

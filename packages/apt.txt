@@ -1,0 +1,18 @@
+# Linux packages for `install.sh full` (apt). One per line.
+build-essential
+ca-certificates
+curl
+wget
+git
+zsh
+unzip
+xz-utils
+tar
+ripgrep
+fd-find
+jq
+htop
+tmux
+tree
+autojump
+shellcheck

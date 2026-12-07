@@ -1,0 +1,15 @@
+# antidote plugin list (linked to ~/.zsh_plugins.txt). Order matters.
+# The zshrc compiles it to ~/.zsh_plugins.zsh whenever this file changes.
+
+# Makes Oh My Zsh pieces work outside OMZ, and runs compinit once, deferred.
+getantidote/use-omz
+
+# OMZ library: history, key bindings, completion styles, terminal title,
+# directory aliases, ls colors. Then the git plugin's aliases (gst, gco, ...).
+ohmyzsh/ohmyzsh path:lib
+ohmyzsh/ohmyzsh path:plugins/git
+
+zsh-users/zsh-completions path:src kind:fpath
+zsh-users/zsh-autosuggestions
+# Must come last: it wraps every widget defined before it.
+zsh-users/zsh-syntax-highlighting
