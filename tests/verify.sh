@@ -11,7 +11,8 @@ DOTFILES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 FAILED=0
 
 ok()  { printf '  \033[32mok\033[0m    %s\n' "$1"; }
-bad() { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; FAILED=1; }
+# bad also leaves a marker, so failures inside $(...) subshells still count.
+bad() { printf '  \033[31mFAIL\033[0m  %s\n' "$1" >&2; FAILED=1; touch "$WORK/failed"; }
 expect() { # expect <description> <actual> <expected>
   if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi
 }
@@ -28,24 +29,45 @@ trap cleanup EXIT
 
 # pty_zsh <script>: run a zsh script with a pseudo-terminal as stdin, like a
 # terminal window. Without one, zle is off and some plugins complain.
+# Returns 124 if it had to be killed after PTY_TIMEOUT seconds.
+PTY_TIMEOUT=${PTY_TIMEOUT:-60}
 pty_zsh() {
   if [ "$(uname -s)" = Darwin ]; then
-    script -q /dev/null zsh -f "$1" </dev/null >/dev/null
+    script -q /dev/null zsh -f "$1" </dev/null >/dev/null &
   else
-    script -qec "zsh -f $1" /dev/null </dev/null >/dev/null
+    script -qec "zsh -f $1" /dev/null </dev/null >/dev/null &
   fi
+  local pid=$! waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$((PTY_TIMEOUT * 10))" ]; then
+      pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      return 124
+    fi
+    sleep 0.1; waited=$((waited + 1))
+  done
+  wait "$pid"
 }
 
 # zsh_run <code>: run code in an interactive login zsh under a pty. Prints its
 # stdout; leaves stderr in $WORK/stderr and the exit status in $WORK/status.
+# If zsh hangs, fails and prints the end of an xtrace of the same run.
 zsh_run() {
   printf '%s\n' "$1" >"$WORK/cmd.zsh"
   cat >"$WORK/run.zsh" <<EOF
-zsh -il -c 'source $WORK/cmd.zsh' >$WORK/stdout 2>$WORK/stderr
+zsh -il \$XTRACE -c 'source $WORK/cmd.zsh' >$WORK/stdout 2>$WORK/stderr
 print \$? >$WORK/status
 EOF
   : >"$WORK/stdout"; : >"$WORK/stderr"; echo 255 >"$WORK/status"
-  pty_zsh "$WORK/run.zsh"
+  export XTRACE=''
+  if ! pty_zsh "$WORK/run.zsh"; then
+    bad "zsh did not finish within ${PTY_TIMEOUT}s; end of its trace:"
+    XTRACE=-x
+    PTY_TIMEOUT=20 pty_zsh "$WORK/run.zsh"
+    XTRACE=''
+    tail -n 40 "$WORK/stderr" | sed 's/^/        /' >&2
+    : >"$WORK/stderr"
+  fi
   cat "$WORK/stdout"
 }
 probe() { # value of one line "key=value" from the probe output
@@ -128,5 +150,6 @@ if [ "$MODE" = full ]; then
   fi
 fi
 
+[ -e "$WORK/failed" ] && FAILED=1
 if [ "$FAILED" = 0 ]; then echo "all checks passed"; else echo "some checks failed"; fi
 exit "$FAILED"
