@@ -66,7 +66,10 @@ zsh_run 'true' >/dev/null
 expect "exit status" "$(cat "$WORK/status")" 0
 if [ -s "$WORK/stderr" ]; then bad "stderr: $(cat "$WORK/stderr")"; else ok "no output on stderr"; fi
 
+# The first print starts a fresh line: terminal integrations (e.g. iTerm2)
+# may emit escape sequences without a trailing newline.
 PROBE=$(zsh_run '
+  print
   print "starship=$+functions[prompt_starship_precmd]"
   print "atuin=$+widgets[atuin-search]"
   print "ctrl_r=${$(bindkey "^R")#* }"

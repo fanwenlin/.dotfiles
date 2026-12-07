@@ -40,7 +40,6 @@ _dot_path $GOPATH/bin
 if [[ -d $HOME/.gvm/sdk/current ]]; then        # gvm (macOS)
   GOROOT=$HOME/.gvm/sdk/current
   _dot_path $GOROOT/bin
-  [[ -f $HOME/.gvm/completion.zsh ]] && source $HOME/.gvm/completion.zsh
 elif [[ -d $HOME/.local/go ]]; then             # tarball install (Linux, install.sh full)
   export GOROOT=$HOME/.local/go
   _dot_path $GOROOT/bin
@@ -106,6 +105,9 @@ fi
 unset _zplugins
 
 # ---- tools -----------------------------------------------------------------
+# Completion scripts that call compdef must come after the plugins above.
+[[ -f $HOME/.gvm/completion.zsh ]] && source $HOME/.gvm/completion.zsh
+
 [[ -f $HOME/.fzf.zsh ]] && source $HOME/.fzf.zsh
 # atuin after fzf, so atuin owns Ctrl-R. Up arrow keeps plain zsh history.
 _dot_cached_init atuin atuin init zsh --disable-up-arrow
